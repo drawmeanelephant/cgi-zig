@@ -1,0 +1,9 @@
+The Future Is a Perl Script
+Somewhere between the first mosaic browser and the thousandth JavaScript framework, we misplaced the strange magic of executable web pages.
+
+This little throwback is not the original Blosxom. It is an affectionate imitation: plain-text entries, server-rendered HTML, a syndication feed, and absolutely no client-side JavaScript.
+
+    print "Content-Type: text/html\n\n";
+    print "hello, approximately 2003";
+
+A modern Apple Silicon machine regards this architecture the way a freight locomotive regards a shopping basket. That is precisely what makes it fun.

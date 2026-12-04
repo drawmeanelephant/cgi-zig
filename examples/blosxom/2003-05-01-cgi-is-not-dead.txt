@@ -1,0 +1,6 @@
+CGI Is Not Dead, It Is Merely Resting
+Every few years somebody writes a eulogy for CGI and every few years a Perl script quietly prints another Content-Type header in defiance.
+
+The old model had a certain honesty to it. A request arrived, a process was born, it did one small job, wrote bytes to stdout, and disappeared. No framework lifecycle. No dependency graph the size of a municipal budget. No hot module anything.
+
+Thirty years of semiconductor advancement means this ridiculous little ceremony now completes before your cursor has finished blinking.

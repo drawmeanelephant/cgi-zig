@@ -258,6 +258,7 @@ class ExampleSite(unittest.TestCase):
         shutil.copytree(ROOT / 'examples' / 'www', cls.base / 'www')
         shutil.copytree(ROOT / 'examples' / 'cgi-bin', cls.base / 'cgi-bin')
         shutil.copytree(ROOT / 'examples' / 'lib', cls.base / 'lib')
+        shutil.copytree(ROOT / 'examples' / 'blosxom', cls.base / 'blosxom')
         cls.proc, cls.port = start_server(cls.base / 'www', cls.base / 'cgi-bin')
 
     @classmethod
@@ -280,6 +281,7 @@ class ExampleSite(unittest.TestCase):
             '/cgi-bin/env.pl',
             '/cgi-bin/counter.pl',
             '/cgi-bin/guestbook.pl',
+            '/cgi-bin/blosxom.pl',
         ):
             self.assertIn(endpoint, html)
 
@@ -533,6 +535,38 @@ class ExampleSite(unittest.TestCase):
         self.assertEqual(status, 'HTTP/1.1 404 Not Found')
         status, _, _ = http_request(self.port, 'GET', '/cgi-bin/guestbook.tsv')
         self.assertEqual(status, 'HTTP/1.1 404 Not Found')
+
+    def test_blosxom_throwback_index_permalink_rss_and_rejections(self):
+        status, headers, body = http_request(self.port, 'GET', '/cgi-bin/blosxom.pl')
+        self.assertEqual(status, 'HTTP/1.1 200 OK')
+        self.assertEqual(headers['content-type'], 'text/html; charset=utf-8')
+        html = body.decode('utf-8')
+        self.assertIn('cgi.zig blosxom', html)
+        self.assertIn('CGI Is Not Dead, It Is Merely Resting', html)
+        self.assertIn('XML-RPC and Cheerios', html)
+        self.assertIn('cgi.zig | The future is a Perl script.', html)
+        self.assertIn('/cgi-bin/blosxom.pl/index.rss', html)
+
+        status, _, body = http_request(self.port, 'GET', '/cgi-bin/blosxom.pl/the-future-is-a-perl-script')
+        self.assertEqual(status, 'HTTP/1.1 200 OK')
+        html = body.decode('utf-8')
+        self.assertIn('The Future Is a Perl Script', html)
+        self.assertIn('hello, approximately 2003', html)
+
+        status, headers, body = http_request(self.port, 'GET', '/cgi-bin/blosxom.pl/index.rss')
+        self.assertEqual(status, 'HTTP/1.1 200 OK')
+        self.assertEqual(headers['content-type'], 'application/rss+xml; charset=utf-8')
+        xml = body.decode('utf-8')
+        self.assertIn('<rss version="2.0">', xml)
+        self.assertIn('<title>cgi.zig blosxom</title>', xml)
+        self.assertIn('XML-RPC and Cheerios', xml)
+
+        status, _, body = http_request(self.port, 'GET', '/cgi-bin/blosxom.pl/<script>alert(1)</script>')
+        self.assertEqual(status, 'HTTP/1.1 404 Not Found')
+        self.assertNotIn(b'<script>alert(1)</script>', body)
+
+        status, _, _ = http_request(self.port, 'POST', '/cgi-bin/blosxom.pl', body=b'x=1')
+        self.assertEqual(status, 'HTTP/1.1 405 Method Not Allowed')
 
 
 if __name__ == '__main__':

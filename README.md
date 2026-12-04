@@ -108,7 +108,7 @@ Paths are relative to the server working directory. `host` must be a dotted IPv4
 
 ## Example site and Perl CGI demos
 
-All example CGI scripts use only Perl 5 core modules (`strict`, `warnings`, `Cwd`, `Fcntl`, `File::Basename`, `File::Spec`, `IO::Handle`, and `POSIX`) and a small local helper (`examples/lib/CgiSite.pm`).
+All example CGI scripts use only Perl 5 core modules (`strict`, `warnings`, `Cwd`, `Fcntl`, `File::Basename`, `File::Spec`, `IO::Handle`, `POSIX`, `Time::HiRes`, and `Time::Local`) and a small local helper (`examples/lib/CgiSite.pm`).
 
 | Endpoint | Description |
 | --- | --- |
@@ -119,6 +119,7 @@ All example CGI scripts use only Perl 5 core modules (`strict`, `warnings`, `Cwd
 | `/cgi-bin/form.pl` | Validated `POST` (`application/x-www-form-urlencoded`) form handler with required fields, allowlisted select/radio/checkbox values, `400`/`415` error handling, and HTML-escaped re-rendering. |
 | `/cgi-bin/env.pl` | Filtered environment inspector: displays allowlisted CGI/1.1 variables and safe `HTTP_*` request headers while redacting non-allowlisted keys (such as `PATH` or `HTTP_COOKIE`) without revealing their values. |
 | `/cgi-bin/counter.pl` | Persistent file-backed visitor counter using `O_NOFOLLOW` and exclusive `flock(LOCK_EX)`. Supports read-only `?mode=peek`, ignores `HEAD` increments, and resets via `POST action=reset` (`303 See Other`). |
+| `/cgi-bin/blosxom.pl` | Blosxom-inspired plain-text weblog with `PATH_INFO` permalinks, small server-rendered entries, and RSS output. Entries live outside the document and CGI roots in `examples/blosxom/`. |
 | `/cgi-bin/guestbook.pl` | Persistent flat-file guestbook (up to 100 latest entries) using escaped TSV storage under `flock(LOCK_EX)`, HTML output escaping, and Post/Redirect/Get (`303 See Other`). |
 
 Persistent state for `counter.pl` and `guestbook.pl` is stored in `examples/data/`, a sibling of `examples/www/` and `examples/cgi-bin/` that is ignored by git. If that sibling directory is not writable, scripts fall back to a per-UID `0700` directory under the system temporary directory.

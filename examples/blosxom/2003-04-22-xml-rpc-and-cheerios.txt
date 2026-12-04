@@ -1,0 +1,9 @@
+XML-RPC and Cheerios
+Breakfast of champions: stale coffee, a bowl of cereal, and a weblog rendered by inspecting a directory full of text files.
+
+- first line is the title
+- everything else is the post
+- permalinks are just PATH_INFO
+- RSS is a flavour, whatever that means
+
+It is difficult to explain how futuristic this felt. You edited a file, saved it, and the internet knew. No build step. No artifact pipeline. No container image slowly cooling in a registry somewhere.
