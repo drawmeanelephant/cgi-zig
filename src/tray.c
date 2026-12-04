@@ -509,6 +509,14 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
     (void)command_line;
     (void)show_command;
     if (!SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)) SetProcessDPIAware();
+
+    HANDLE instance_mutex = CreateMutexW(NULL, TRUE, L"Local\\cgi-zig-tray");
+    if (!instance_mutex) return 1;
+    if (GetLastError() == ERROR_ALREADY_EXISTS) {
+        CloseHandle(instance_mutex);
+        return 0;
+    }
+
     load_settings();
     make_log_path();
 
@@ -543,5 +551,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
         DispatchMessageW(&message);
     }
     if (notify_data.hIcon) DestroyIcon(notify_data.hIcon);
+    ReleaseMutex(instance_mutex);
+    CloseHandle(instance_mutex);
     return 0;
 }
