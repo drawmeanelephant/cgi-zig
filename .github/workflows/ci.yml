@@ -33,3 +33,18 @@ jobs:
         run: zig build --summary all
       - name: Run integration tests
         run: python3 tests/integration.py
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.1
+      - name: Check Zig formatting
+        run: zig fmt --check build.zig src/main.zig src/main_windows.zig
+      - name: Build server and tray controller
+        run: zig build -Dmenubar=false --summary all
+      - name: Run Windows smoke tests
+        run: python tests/windows_smoke.py

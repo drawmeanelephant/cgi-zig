@@ -13,7 +13,12 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 LABEL = "dev.cgi-zig.cgid"
-STATE_DIR = Path.home() / "Library" / "Application Support" / "cgi-zig" if sys.platform == "darwin" else Path.home() / ".local" / "state" / "cgi-zig"
+if sys.platform == "darwin":
+    STATE_DIR = Path.home() / "Library" / "Application Support" / "cgi-zig"
+elif os.name == "nt":
+    STATE_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "cgi-zig"
+else:
+    STATE_DIR = Path.home() / ".local" / "state" / "cgi-zig"
 PID_FILE = STATE_DIR / "cgid.pid"
 LOG_FILE = STATE_DIR / "cgid.log"
 PLIST_FILE = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
@@ -67,7 +72,8 @@ def resolve_settings(args):
 
 
 def binary_path():
-    return Path(os.environ.get("CGID_PATH", REPO / "zig-out" / "bin" / "cgid")).expanduser()
+    name = "cgid.exe" if os.name == "nt" else "cgid"
+    return Path(os.environ.get("CGID_PATH", REPO / "zig-out" / "bin" / name)).expanduser()
 
 
 def server_command(settings):
@@ -81,6 +87,17 @@ def server_command(settings):
 
 
 def pid_running(pid):
+    if os.name == "nt":
+        import ctypes
+        kernel32 = ctypes.windll.kernel32
+        process = kernel32.OpenProcess(0x1000, False, pid)
+        if not process:
+            return False
+        try:
+            status = ctypes.c_ulong()
+            return bool(kernel32.GetExitCodeProcess(process, ctypes.byref(status)) and status.value == 259)
+        finally:
+            kernel32.CloseHandle(process)
     try:
         os.kill(pid, 0)
         return True
@@ -93,12 +110,18 @@ def pid_running(pid):
 def pid_is_cgid(pid):
     if not pid_running(pid):
         return False
+    if os.name == "nt":
+        try:
+            output = subprocess.check_output(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"], text=True, errors="replace")
+        except (OSError, subprocess.CalledProcessError):
+            return False
+        return output.lower().startswith("\"cgid.exe\"")
     try:
         command = subprocess.check_output(["ps", "-p", str(pid), "-o", "command="], text=True).strip()
     except (OSError, subprocess.CalledProcessError):
         return False
     first = command.split(None, 1)[0] if command else ""
-    return Path(first).name == "cgid"
+    return Path(first).name in {"cgid", "cgid.exe"}
 
 
 def launchd_loaded():
@@ -148,7 +171,8 @@ def start(settings):
             stdout=log,
             stderr=log,
             stdin=subprocess.DEVNULL,
-            start_new_session=True,
+            start_new_session=os.name != "nt",
+            creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS) if os.name == "nt" else 0,
         )
     time.sleep(0.25)
     if proc.poll() is not None:
@@ -180,7 +204,10 @@ def stop(settings):
             print("cgid stopped")
             return 0
         time.sleep(0.05)
-    os.kill(pid, signal.SIGKILL)
+    if os.name == "nt":
+        os.kill(pid, signal.SIGTERM)
+    else:
+        os.kill(pid, signal.SIGKILL)
     PID_FILE.unlink(missing_ok=True)
     print("cgid killed after ignoring SIGTERM")
     return 0
@@ -228,11 +255,12 @@ def open_site(settings):
 def open_menu(settings):
     del settings
     bundled = REPO / "zig-out" / "cgi-zig.app" / "Contents" / "MacOS" / "cgibar"
-    menu = bundled if bundled.is_file() else REPO / "zig-out" / "bin" / "cgibar"
+    binary = "cgibar.exe" if os.name == "nt" else "cgibar"
+    menu = bundled if bundled.is_file() else REPO / "zig-out" / "bin" / binary
     if not menu.is_file():
         raise SystemExit("cgibar not found; run: zig build")
     subprocess.Popen([str(menu)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    print("menu bar controller opened")
+    print("menu bar controller opened" if os.name != "nt" else "system tray controller opened")
     return 0
 
 

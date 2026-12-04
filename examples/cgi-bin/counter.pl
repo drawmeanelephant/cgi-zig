@@ -191,7 +191,7 @@ my $body = <<"HTML";
       <dl class="meta-list">
         <div><dt>Current Count</dt><dd><code>$count</code></dd></div>
         <div><dt>Last Updated</dt><dd><code>$esc_updated</code></dd></div>
-        <div><dt>Locking</dt><dd>Exclusive <code>flock(LOCK_EX)</code> + <code>O_NOFOLLOW</code></dd></div>
+        <div><dt>Locking</dt><dd>Exclusive <code>flock(LOCK_EX)</code> + <code>O_NOFOLLOW</code> where supported</dd></div>
         <div><dt>Storage Boundary</dt><dd>Stored in sibling <code>data/counter.dat</code> outside both static document root and <code>cgi-bin/</code>.</dd></div>
         <div><dt>Caching</dt><dd><code>Cache-Control: no-store</code>; <code>HEAD</code> requests never increment.</dd></div>
       </dl>
