@@ -52,7 +52,8 @@ class WindowsSmoke(unittest.TestCase):
         (cls.www / "index.html").write_text("windows static ok", encoding="utf-8")
         (cls.cgi / "smoke_echo.pl").write_text(
             "print \"Content-Type: text/plain\\r\\n\\r\\n\";\n"
-            "print ($ENV{REQUEST_METHOD} || '') . '|' . ($ENV{QUERY_STRING} || '') . '|';\n"
+            "my $out = ($ENV{REQUEST_METHOD} || '') . '|' . ($ENV{QUERY_STRING} || '') . '|';\n"
+            "print $out;\n"
             "while (read(STDIN, my $chunk, 4096)) { print $chunk }\n",
             encoding="utf-8",
         )
