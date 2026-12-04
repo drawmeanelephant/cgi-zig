@@ -2,14 +2,14 @@
 
 **The future is a Perl script.**
 
-cgi.zig is a native macOS HTTP/1.1 and CGI/1.1 server written in Zig. It ships with a static example site, standard-library-only Perl CGI applications, a terminal controller, and a macOS menu bar controller. It is intended for local development and experimentation, not for deployment on an untrusted network.
+cgi.zig is a native HTTP/1.1 and CGI/1.1 server written in Zig. It ships with a static example site, standard-library-only Perl CGI applications, a terminal controller, a macOS menu bar controller, and a Windows system tray controller. It is intended for local development and experimentation, not for deployment on an untrusted network.
 
 ## Requirements
 
-- macOS on Apple Silicon
+- macOS on Apple Silicon, or Windows 10/11 on x86_64
 - Zig 0.17.1
-- The system Perl at `/usr/bin/perl`
-- Xcode or the Xcode command line tools, for the Swift menu bar controller
+- Perl: the system Perl at `/usr/bin/perl` on macOS, or Strawberry Perl/`perl.exe` on `PATH` on Windows for the `.pl` examples
+- Xcode or the Xcode command line tools, for the Swift menu bar controller on macOS
 - Python 3, for `tools/cgictl` and the integration tests
 
 The Perl examples use only core Perl 5 modules. No CPAN modules are required.
@@ -34,21 +34,29 @@ curl -i -X POST -H "Content-Type: application/x-www-form-urlencoded" \
 python3 tests/integration.py
 ```
 
-On macOS, `zig build` creates the server, a standalone menu bar executable, and a double-clickable app bundle:
+On macOS, `zig build` creates the server, a standalone menu bar executable, and a double-clickable app bundle. On Windows, it creates the server and a native system tray executable:
 
-- `zig-out/bin/cgid`, the HTTP and CGI server
-- `zig-out/bin/cgibar`, the menu bar controller
-- `zig-out/cgi-zig.app`, the app-bundle form of the same controller with the examples included
+- `zig-out/bin/cgid` or `cgid.exe`, the HTTP and CGI server
+- `zig-out/bin/cgibar` or `cgibar.exe`, the menu bar/system tray controller
+- `zig-out/cgi-zig.app`, the macOS app-bundle form of the same controller with the examples included
 
 To build only the server, run `zig build -Dmenubar=false`.
 
-## Use the menu bar controller
+## Use the menu bar or system tray controller
+
+macOS:
 
 ```sh
 open zig-out/cgi-zig.app
 ```
 
-The controller starts `cgid` when it opens. Its menu can start, stop, and restart the server, open the site or CGI demo, copy the server URL, choose document and CGI roots, select a port, open the server log, and reset the example roots. It stores those settings in user defaults.
+Windows:
+
+```powershell
+zig-out\bin\cgibar.exe
+```
+
+The controller starts `cgid` when it opens. On macOS it lives in the menu bar; on Windows it uses the notification area/system tray near the clock through `Shell_NotifyIconW`, which remains the supported Win32 mechanism for tray-only apps (including modern WinUI/desktop apps). Its menu can start, stop, and restart the server, open the site or CGI demo, copy the server URL, choose document and CGI roots, select a port, open the server log, and reset the example roots. macOS stores those settings in user defaults; Windows stores them under `HKCU\Software\cgi-zig`.
 
 When running the controller executable directly, these environment variables override the saved settings:
 
@@ -59,7 +67,7 @@ When running the controller executable directly, these environment variables ove
 
 ## Use cgictl
 
-`tools/cgictl` can run the server in the background, inspect it, open logs, and install a launchd agent. Put options before the command:
+`tools/cgictl` can run the server in the background, inspect it, open logs, open the controller, and install a launchd agent on macOS. Put options before the command:
 
 ```sh
 tools/cgictl --config examples/cgid.conf start
@@ -79,7 +87,7 @@ Useful commands are:
 | `status` | Print the process, reachability, launchd, URL, and log state as JSON. |
 | `logs` | Print the last 100 log lines. |
 | `open` | Open the site in the default browser. |
-| `menu` | Open the menu bar controller. |
+| `menu` | Open the menu bar or system tray controller. |
 | `doctor` | Check the executable, roots, and CGI script permissions. |
 | `install-launchd` | Install and load `~/Library/LaunchAgents/dev.cgi-zig.cgid.plist`. |
 | `uninstall-launchd` | Unload and remove that launchd agent. |
@@ -130,21 +138,28 @@ Persistent state for `counter.pl` and `guestbook.pl` is stored in `examples/data
 - `GET`, `HEAD`, and `POST` are supported.
 - Static files use extension-based MIME types for common HTML, CSS, image, font, script, data, document, and WebAssembly formats.
 - CGI scripts may live in subdirectories below `--cgi-root`. The server resolves the executable path prefix as `SCRIPT_NAME` and passes the remainder as `PATH_INFO`.
-- CGI execution uses each script's shebang or native executable format. Scripts need executable permission bits.
+- CGI execution uses each script's shebang or native executable format on POSIX systems; scripts need executable permission bits there. On Windows, `.pl` files run through `perl.exe`, `.exe` files run directly, and `.bat`/`.cmd` files run through `cmd.exe`.
 - CGI output may use CRLF or LF line endings. `Content-Type`, `Status`, `Location`, and `Cache-Control` have defined handling. Up to 16 additional safe response headers pass through, including `Set-Cookie`. Framing and server-controlled headers are filtered.
-- CGI processes run with a wall-clock deadline of about 5 seconds, a 4-second CPU limit, a 1 MiB file-size limit, and a 64-descriptor limit.
+- CGI processes run with a wall-clock deadline of about 5 seconds. POSIX builds also apply a 4-second CPU limit, a 1 MiB file-size limit, and a 64-descriptor limit; Windows currently enforces the wall-clock and output-size limits but not those resource limits or descendant-process cleanup.
 - `Authorization`, `Proxy-Authorization`, and `Proxy` request headers are stripped before CGI execution. Other unique request headers become `HTTP_*` variables, up to 32 headers.
-- The server refuses to run as root and requires existing, separate document and CGI directories.
+- The server requires existing, separate document and CGI directories; POSIX builds also refuse to run as root.
 
 ## Verify changes
 
 ```sh
-zig fmt --check build.zig src/main.zig
+zig fmt --check build.zig src/main.zig src/main_windows.zig
 zig build --summary all
 python3 tests/integration.py
 ```
 
-The GitHub Actions workflow in `.github/workflows/ci.yml` runs the same checks on macOS.
+On Windows, run:
+
+```powershell
+zig build -Dmenubar=false --summary all
+python tests/windows_smoke.py
+```
+
+The GitHub Actions workflow in `.github/workflows/ci.yml` runs the macOS integration tests and the Windows build/smoke tests.
 
 ## Current limitations
 

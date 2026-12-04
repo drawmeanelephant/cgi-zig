@@ -2,9 +2,20 @@ const std = @import("std");
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
-    const exe = b.addExecutable(.{ .name = "cgid", .root_module = b.createModule(.{ .root_source_file = b.path("src/main.zig"), .target = target, .optimize = optimize, .link_libc = true }) });
-    const c = b.addTranslateC(.{ .root_source_file = b.path("src/platform.h"), .target = target, .optimize = optimize });
-    exe.root_module.addImport("c", c.createModule());
+    const is_windows = target.result.os.tag == .windows;
+    const server_source = if (is_windows) "src/main_windows.zig" else "src/main.zig";
+    const exe = b.addExecutable(.{ .name = "cgid", .root_module = b.createModule(.{ .root_source_file = b.path(server_source), .target = target, .optimize = optimize, .link_libc = true }) });
+    if (is_windows) {
+        exe.root_module.linkSystemLibrary("ws2_32", .{});
+        const tray = b.addExecutable(.{ .name = "cgibar", .root_module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true }) });
+        tray.root_module.addCSourceFile(.{ .file = b.path("src/tray.c"), .flags = &.{} });
+        tray.subsystem = .windows;
+        for ([_][]const u8{ "user32", "shell32", "gdi32", "advapi32", "ole32" }) |lib| tray.root_module.linkSystemLibrary(lib, .{});
+        b.installArtifact(tray);
+    } else {
+        const c = b.addTranslateC(.{ .root_source_file = b.path("src/platform.h"), .target = target, .optimize = optimize });
+        exe.root_module.addImport("c", c.createModule());
+    }
     b.installArtifact(exe);
 
     const wants_menubar = b.option(bool, "menubar", "Build the macOS menu bar controller") orelse (target.result.os.tag == .macos);

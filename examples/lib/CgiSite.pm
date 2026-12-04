@@ -3,7 +3,7 @@ package CgiSite;
 use strict;
 use warnings;
 use Cwd qw(abs_path);
-use Fcntl qw(:flock O_RDWR O_CREAT O_NOFOLLOW);
+use Fcntl qw(:flock O_RDWR O_CREAT);
 use File::Basename qw(dirname);
 use File::Spec;
 use IO::Handle;
@@ -156,7 +156,8 @@ sub open_locked_file {
     my ($path) = @_;
     return undef if !defined $path || -l $path;
     my $fh;
-    sysopen($fh, $path, O_RDWR | O_CREAT | O_NOFOLLOW, 0600) or return undef;
+    my $nofollow = eval { Fcntl::O_NOFOLLOW() } || 0;
+    sysopen($fh, $path, O_RDWR | O_CREAT | $nofollow, 0600) or return undef;
     if (!flock($fh, LOCK_EX)) {
         close($fh);
         return undef;
