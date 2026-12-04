@@ -670,3 +670,170 @@ tbody tr:last-child td {
     gap: 0.15rem;
   }
 }
+
+.blox-page {
+  background: #d6d3ce;
+  color: #161616;
+  font-family: Verdana, Geneva, Tahoma, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.blox-shell {
+  width: min(920px, calc(100% - 24px));
+  margin: 12px auto;
+  background: #f4f1e8;
+  border: 1px solid #777;
+  box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #999;
+}
+
+.blox-banner {
+  padding: 10px 14px 9px;
+  background: #24365d;
+  color: #f5f0d8;
+  border-bottom: 3px double #d0a33c;
+}
+
+.blox-banner h1 {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 28px;
+  letter-spacing: 0.01em;
+}
+
+.blox-banner p {
+  margin: 2px 0 0;
+  color: #d9dfef;
+}
+
+.blox-kicker {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e6bd55 !important;
+}
+
+.blox-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 205px;
+  align-items: start;
+}
+
+.blox-main {
+  padding: 14px 18px 18px;
+  min-width: 0;
+}
+
+.blox-side {
+  margin: 14px 12px 14px 0;
+  padding: 8px 10px;
+  background: #e5e0d1;
+  border: 1px solid #8d8878;
+  box-shadow: inset 1px 1px 0 #fff;
+}
+
+.blox-side h2 {
+  margin: 7px 0 4px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid #9c957f;
+  color: #24365d;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+.blox-side ul {
+  margin: 5px 0 10px 16px;
+  padding: 0;
+}
+
+.blox-side li {
+  margin: 3px 0;
+}
+
+.blox-entry {
+  margin: 0 0 14px;
+  padding: 0 0 11px;
+  border-bottom: 1px solid #aaa38e;
+}
+
+.blox-entry h2 {
+  margin: 0;
+  color: #24365d;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 21px;
+  font-weight: 600;
+}
+
+.blox-entry h2 a,
+.blox-side a {
+  color: #173e86;
+  text-decoration: underline;
+}
+
+.blox-date {
+  margin: 2px 0 9px;
+  color: #625d50;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.blox-entry-body p {
+  margin: 0 0 9px;
+}
+
+.blox-entry-body ul {
+  margin: 5px 0 9px 24px;
+  padding: 0;
+}
+
+.blox-entry-body pre {
+  margin: 8px 0 10px;
+  padding: 8px;
+  overflow-x: auto;
+  color: #d9e6c4;
+  background: #222;
+  border: 1px solid #777;
+}
+
+.blox-entry-body pre code {
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border-radius: 0;
+}
+
+.blox-permalink {
+  margin: 5px 0 0;
+  text-align: right;
+}
+
+.blox-permalink a {
+  color: #87742c;
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.blox-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 7px 10px;
+  color: #55503f;
+  background: #d6d0bd;
+  border-top: 1px solid #918b78;
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+@media (max-width: 680px) {
+  .blox-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .blox-side {
+    margin: 0 12px 14px;
+  }
+}

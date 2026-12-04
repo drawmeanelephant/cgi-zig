@@ -20,6 +20,7 @@ chmod 755 "$stage/Contents/MacOS/cgid" "$stage/Contents/MacOS/cgibar"
 cp -R "$examples/www" "$stage/Contents/Resources/examples/www"
 cp -R "$examples/cgi-bin" "$stage/Contents/Resources/examples/cgi-bin"
 cp -R "$examples/lib" "$stage/Contents/Resources/examples/lib"
+cp -R "$examples/blosxom" "$stage/Contents/Resources/examples/blosxom"
 cat > "$stage/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

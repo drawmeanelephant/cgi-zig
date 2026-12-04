@@ -17,6 +17,7 @@ my @NAV_ITEMS = (
     { id => 'env',       href => '/cgi-bin/env.pl',         label => 'Environment' },
     { id => 'counter',   href => '/cgi-bin/counter.pl',     label => 'Counter' },
     { id => 'guestbook', href => '/cgi-bin/guestbook.pl',   label => 'Guestbook' },
+    { id => 'blosxom',   href => '/cgi-bin/blosxom.pl',     label => 'Blosxom' },
     { id => 'hello',     href => '/cgi-bin/hello.pl',       label => 'hello.pl' },
 );
 
