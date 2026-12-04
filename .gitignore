@@ -1,0 +1,6 @@
+.zig-cache/
+zig-out/
+examples/data/
+__pycache__/
+.DS_Store
+*.pyc

@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-14
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.1
+      - name: Check Zig formatting
+        run: zig fmt --check build.zig src/main.zig
+      - name: Check shell, Python and Perl syntax
+        run: |
+          sh -n tools/build-menubar.sh tools/build-appbundle.sh
+          python3 -m py_compile tests/integration.py tools/cgictl
+          for script in examples/cgi-bin/*.pl; do
+            perl -I examples/lib -c "$script"
+          done
+      - name: Build
+        run: zig build --summary all
+      - name: Run integration tests
+        run: python3 tests/integration.py

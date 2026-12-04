@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cgi.zig — The future is a Perl script.</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark">cgi.zig</span>
+        <span class="brand-tag">Perl CGI</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="/" class="active" aria-current="page">Home</a>
+        <a href="/cgi-bin/dynamic.pl">Dynamic HTML</a>
+        <a href="/cgi-bin/echo.pl">Query Echo</a>
+        <a href="/cgi-bin/form.pl">Form</a>
+        <a href="/cgi-bin/env.pl">Environment</a>
+        <a href="/cgi-bin/counter.pl">Counter</a>
+        <a href="/cgi-bin/guestbook.pl">Guestbook</a>
+        <a href="/cgi-bin/hello.pl">hello.pl</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="page-head">
+      <p class="eyebrow">Native macOS Zig HTTP/1.1 + CGI/1.1 Prototype</p>
+      <h1>The future is a Perl script.</h1>
+      <p class="subtitle">
+        Static files served directly by <code>cgid</code> paired with live, standard-library-only Perl CGI programs executed over POSIX pipes.
+      </p>
+    </section>
+
+    <section class="card hero-home">
+      <h2>Live CGI Examples</h2>
+      <p>
+        Every interactive endpoint below executes a real local <code>/usr/bin/perl</code> script with zero third-party or CPAN modules. Try them in your browser or inspect them with <code>curl</code>.
+      </p>
+    </section>
+
+    <section class="demo-grid" aria-label="CGI Demos">
+      <article class="demo-card">
+        <h3><a href="/cgi-bin/dynamic.pl">Dynamic HTML</a></h3>
+        <p>Server-rendered HTML with live UTC/local clocks, ephemeral worker PID, accent themes, and a parameterized powers table.</p>
+        <div class="demo-card-foot">
+          <code>GET /cgi-bin/dynamic.pl</code>
+          <a href="/cgi-bin/dynamic.pl?name=Zig+%26+Perl&amp;rows=8&amp;theme=emerald">Try custom &rarr;</a>
+        </div>
+      </article>
+
+      <article class="demo-card">
+        <h3><a href="/cgi-bin/echo.pl">Safe Query Echo</a></h3>
+        <p>Decodes URL-encoded <code>QUERY_STRING</code> pairs, preserves repeated keys and UTF-8 bytes, and HTML-escapes every value.</p>
+        <div class="demo-card-foot">
+          <code>GET /cgi-bin/echo.pl</code>
+          <a href="/cgi-bin/echo.pl?name=Ada+Lovelace&amp;tag=zig&amp;tag=perl">Try sample &rarr;</a>
+        </div>
+      </article>
+
+      <article class="demo-card">
+        <h3><a href="/cgi-bin/form.pl">POST Form Handling</a></h3>
+        <p>Reads <code>application/x-www-form-urlencoded</code> bodies via <code>STDIN</code>, validates required fields &amp; allowlists, and handles multi-value checkboxes.</p>
+        <div class="demo-card-foot">
+          <code>POST /cgi-bin/form.pl</code>
+          <a href="/cgi-bin/form.pl">Open form &rarr;</a>
+        </div>
+      </article>
+
+      <article class="demo-card">
+        <h3><a href="/cgi-bin/env.pl">Filtered Environment</a></h3>
+        <p>Displays allowlisted RFC 3875 variables and safe <code>HTTP_*</code> headers while redacting non-allowlisted keys such as <code>PATH</code> and cookies.</p>
+        <div class="demo-card-foot">
+          <code>GET /cgi-bin/env.pl</code>
+          <a href="/cgi-bin/env.pl">Inspect &rarr;</a>
+        </div>
+      </article>
+
+      <article class="demo-card">
+        <h3><a href="/cgi-bin/counter.pl">Visitor Counter</a></h3>
+        <p>Persistent file-backed hit counter using exclusive <code>flock</code> locking, read-only peek mode, and POST reset via <code>303 See Other</code>.</p>
+        <div class="demo-card-foot">
+          <code>GET /cgi-bin/counter.pl</code>
+          <a href="/cgi-bin/counter.pl">Visit &rarr;</a>
+        </div>
+      </article>
+
+      <article class="demo-card">
+        <h3><a href="/cgi-bin/guestbook.pl">Guestbook</a></h3>
+        <p>Flat-file persistent guestbook with safe TSV escaping, HTML output encoding, and Post/Redirect/Get submissions stored outside the web root.</p>
+        <div class="demo-card-foot">
+          <code>GET/POST /cgi-bin/guestbook.pl</code>
+          <a href="/cgi-bin/guestbook.pl">Sign &rarr;</a>
+        </div>
+      </article>
+
+      <article class="demo-card">
+        <h3><a href="/cgi-bin/hello.pl">Minimal hello.pl</a></h3>
+        <p>Standalone 5-line plain-text Perl CGI script with zero local imports &mdash; the smallest sanity check for <code>cgid</code>.</p>
+        <div class="demo-card-foot">
+          <code>GET /cgi-bin/hello.pl</code>
+          <a href="/cgi-bin/hello.pl">Run &rarr;</a>
+        </div>
+      </article>
+    </section>
+
+    <div class="two-col">
+      <section class="card">
+        <h2>Quick Query Echo</h2>
+        <p class="muted">Submit straight to <code>/cgi-bin/echo.pl</code> from the static home page.</p>
+        <form method="get" action="/cgi-bin/echo.pl" class="stack-form">
+          <label>
+            <span>greeting</span>
+            <input type="text" name="greeting" placeholder="Hello from cgi.zig!">
+          </label>
+          <label>
+            <span>note</span>
+            <input type="text" name="note" placeholder="Try <b>HTML</b> or UTF-8">
+          </label>
+          <div class="form-actions">
+            <button type="submit" class="btn">Echo Query</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Local Server Controls</h2>
+        <ul class="clean-list">
+          <li>Open <code>zig-out/cgi-zig.app</code> for a macOS menu bar controller with start, stop, restart, root selection, port presets, logs, and browser shortcuts.</li>
+          <li>Run <code>tools/cgictl start</code>, <code>status</code>, <code>logs</code>, or <code>stop</code> for terminal control, or install the launchd agent with <code>tools/cgictl install-launchd</code>.</li>
+          <li>The server defaults to loopback <code>127.0.0.1</code>, refuses to run as <code>root</code>, and accepts at most 32 concurrent connections.</li>
+          <li>Document root (<code>examples/www</code>), CGI root (<code>examples/cgi-bin</code>), and runtime state (<code>examples/data</code>) are kept separate.</li>
+          <li>Intended for local development and experimentation &mdash; not hardened for untrusted networks.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Static landing page served by <code>cgid</code> &middot; Zero external assets</span>
+      <span>The future is a Perl script.</span>
+    </div>
+  </footer>
+</body>
+</html>

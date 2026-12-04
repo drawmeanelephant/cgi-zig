@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import os
+import plistlib
+import signal
+import socket
+import subprocess
+import sys
+import time
+import webbrowser
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+LABEL = "dev.cgi-zig.cgid"
+STATE_DIR = Path.home() / "Library" / "Application Support" / "cgi-zig" if sys.platform == "darwin" else Path.home() / ".local" / "state" / "cgi-zig"
+PID_FILE = STATE_DIR / "cgid.pid"
+LOG_FILE = STATE_DIR / "cgid.log"
+PLIST_FILE = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
+DEFAULTS = {
+    "host": "127.0.0.1",
+    "port": "8080",
+    "root": "examples/www",
+    "cgi_root": "examples/cgi-bin",
+}
+
+
+def load_config(path):
+    values = {}
+    if not path:
+        return values
+    try:
+        lines = Path(path).read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        raise SystemExit(f"cannot read config file: {exc}")
+    for number, raw in enumerate(lines, 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "=" not in line:
+            raise SystemExit(f"{path}:{number}: expected key=value")
+        key, value = (part.strip() for part in line.split("=", 1))
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+            value = value[1:-1]
+        key = key.replace("-", "_")
+        if key not in DEFAULTS:
+            raise SystemExit(f"{path}:{number}: unknown key {key!r}")
+        values[key] = value
+    return values
+
+
+def resolve_settings(args):
+    settings = DEFAULTS.copy()
+    settings.update(load_config(args.config))
+    for key in DEFAULTS:
+        value = getattr(args, key, None)
+        if value is not None:
+            settings[key] = str(value)
+    try:
+        port = int(settings["port"])
+        if not 0 < port < 65536:
+            raise ValueError
+    except ValueError:
+        raise SystemExit("port must be between 1 and 65535")
+    settings["port"] = str(port)
+    return settings
+
+
+def binary_path():
+    return Path(os.environ.get("CGID_PATH", REPO / "zig-out" / "bin" / "cgid")).expanduser()
+
+
+def server_command(settings):
+    return [
+        str(binary_path()),
+        "--host", settings["host"],
+        "--root", settings["root"],
+        "--cgi-root", settings["cgi_root"],
+        "--port", settings["port"],
+    ]
+
+
+def pid_running(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def pid_is_cgid(pid):
+    if not pid_running(pid):
+        return False
+    try:
+        command = subprocess.check_output(["ps", "-p", str(pid), "-o", "command="], text=True).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    first = command.split(None, 1)[0] if command else ""
+    return Path(first).name == "cgid"
+
+
+def launchd_loaded():
+    if sys.platform != "darwin":
+        return False
+    domain = f"gui/{os.getuid()}/{LABEL}"
+    return subprocess.run(
+        ["launchctl", "print", domain],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    ).returncode == 0
+
+
+def read_pid():
+    try:
+        return int(PID_FILE.read_text().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def write_pid(pid):
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    PID_FILE.write_text(f"{pid}\n")
+
+
+def require_binary():
+    binary = binary_path()
+    if not binary.is_file() or not os.access(binary, os.X_OK):
+        raise SystemExit(f"cgid executable not found or not executable: {binary}\nrun: zig build")
+    return binary
+
+
+def start(settings):
+    require_binary()
+    if launchd_loaded():
+        raise SystemExit(f"cgid is managed by launchd as {LABEL}; use install-launchd to reload it or uninstall-launchd to remove it")
+    pid = read_pid()
+    if pid and pid_is_cgid(pid):
+        print(f"cgid already running (pid {pid})")
+        return 0
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    LOG_FILE.touch(exist_ok=True)
+    with LOG_FILE.open("ab") as log:
+        proc = subprocess.Popen(
+            server_command(settings),
+            cwd=REPO,
+            stdout=log,
+            stderr=log,
+            stdin=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    time.sleep(0.25)
+    if proc.poll() is not None:
+        raise SystemExit(f"cgid exited immediately with status {proc.returncode}; see {LOG_FILE}")
+    write_pid(proc.pid)
+    print(f"cgid running at http://{settings['host']}:{settings['port']}/ (pid {proc.pid})")
+    return 0
+
+
+def stop(settings):
+    del settings
+    pid = read_pid()
+    if not pid:
+        if launchd_loaded():
+            raise SystemExit(f"cgid is managed by launchd as {LABEL}; use uninstall-launchd to stop and remove it")
+        print("cgid is not running")
+        return 0
+    if not pid_running(pid):
+        PID_FILE.unlink(missing_ok=True)
+        print("removed stale pid file")
+        return 0
+    if not pid_is_cgid(pid):
+        raise SystemExit(f"pid {pid} is not a cgid process; leaving {PID_FILE} unchanged")
+    os.kill(pid, signal.SIGTERM)
+    deadline = time.time() + 3
+    while time.time() < deadline:
+        if not pid_running(pid):
+            PID_FILE.unlink(missing_ok=True)
+            print("cgid stopped")
+            return 0
+        time.sleep(0.05)
+    os.kill(pid, signal.SIGKILL)
+    PID_FILE.unlink(missing_ok=True)
+    print("cgid killed after ignoring SIGTERM")
+    return 0
+
+
+def status(settings):
+    pid = read_pid()
+    running = bool(pid and pid_is_cgid(pid))
+    launchd = launchd_loaded()
+    reachable = False
+    if running or launchd:
+        try:
+            with socket.create_connection((settings["host"], int(settings["port"])), timeout=0.3):
+                reachable = True
+        except OSError:
+            pass
+    print(json.dumps({
+        "running": running,
+        "reachable": reachable,
+        "pid": pid if running else None,
+        "launchd": launchd,
+        "url": f"http://{settings['host']}:{settings['port']}/",
+        "log": str(LOG_FILE),
+    }, indent=2))
+    return 0 if running or launchd else 1
+
+
+def logs(settings):
+    del settings
+    try:
+        lines = LOG_FILE.read_text(errors="replace").splitlines()
+    except OSError:
+        print("no log file yet")
+        return 0
+    for line in lines[-100:]:
+        print(line)
+    return 0
+
+
+def open_site(settings):
+    webbrowser.open(f"http://{settings['host']}:{settings['port']}/")
+    return 0
+
+
+def open_menu(settings):
+    del settings
+    bundled = REPO / "zig-out" / "cgi-zig.app" / "Contents" / "MacOS" / "cgibar"
+    menu = bundled if bundled.is_file() else REPO / "zig-out" / "bin" / "cgibar"
+    if not menu.is_file():
+        raise SystemExit("cgibar not found; run: zig build")
+    subprocess.Popen([str(menu)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    print("menu bar controller opened")
+    return 0
+
+
+def doctor(settings):
+    checks = []
+    binary = binary_path()
+    checks.append(("cgid executable", binary.is_file() and os.access(binary, os.X_OK), str(binary)))
+    for key, label in (("root", "document root"), ("cgi_root", "CGI root")):
+        path = (REPO / settings[key]).resolve() if not Path(settings[key]).is_absolute() else Path(settings[key])
+        checks.append((label, path.is_dir(), str(path)))
+    cgi_dir = (REPO / settings["cgi_root"]).resolve() if not Path(settings["cgi_root"]).is_absolute() else Path(settings["cgi_root"])
+    scripts = sorted(cgi_dir.rglob("*")) if cgi_dir.is_dir() else []
+    executable = sum(1 for path in scripts if path.is_file() and os.access(path, os.X_OK))
+    checks.append(("executable CGI scripts", executable > 0, str(executable)))
+    failed = False
+    for name, ok, detail in checks:
+        print(f"{'ok' if ok else 'fail'}  {name}: {detail}")
+        failed = failed or not ok
+    return 1 if failed else 0
+
+
+def plist_document(settings):
+    return {
+        "Label": LABEL,
+        "ProgramArguments": server_command(settings),
+        "WorkingDirectory": str(REPO),
+        "RunAtLoad": True,
+        "KeepAlive": True,
+        "StandardOutPath": str(LOG_FILE),
+        "StandardErrorPath": str(LOG_FILE),
+        "ProcessType": "Background",
+    }
+
+
+def install_launchd(settings):
+    if sys.platform != "darwin":
+        raise SystemExit("launchd integration is only available on macOS")
+    require_binary()
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    LOG_FILE.touch(exist_ok=True)
+    PLIST_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with PLIST_FILE.open("wb") as output:
+        plistlib.dump(plist_document(settings), output)
+    domain = f"gui/{os.getuid()}"
+    subprocess.run(["launchctl", "bootout", domain, str(PLIST_FILE)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run(["launchctl", "bootstrap", domain, str(PLIST_FILE)], check=True)
+    subprocess.run(["launchctl", "kickstart", "-k", f"{domain}/{LABEL}"], check=True)
+    print(f"installed and loaded {PLIST_FILE}")
+    return 0
+
+
+def uninstall_launchd(settings):
+    del settings
+    if sys.platform != "darwin":
+        raise SystemExit("launchd integration is only available on macOS")
+    domain = f"gui/{os.getuid()}"
+    subprocess.run(["launchctl", "bootout", domain, str(PLIST_FILE)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        PLIST_FILE.unlink()
+        print(f"removed {PLIST_FILE}")
+    except FileNotFoundError:
+        print("launchd agent was not installed")
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description="control the cgi.zig local server")
+    parser.add_argument("--config", help="key=value configuration file")
+    parser.add_argument("--host", help="dotted IPv4 bind address")
+    parser.add_argument("--root", help="document root")
+    parser.add_argument("--cgi-root", dest="cgi_root", help="CGI root")
+    parser.add_argument("--port", type=int, help="TCP port")
+    parser.add_argument("command", choices=["start", "stop", "restart", "status", "logs", "open", "menu", "doctor", "install-launchd", "uninstall-launchd"])
+    args = parser.parse_args()
+    settings = resolve_settings(args)
+    commands = {
+        "start": start,
+        "stop": stop,
+        "restart": lambda config: stop(config) or start(config),
+        "status": status,
+        "logs": logs,
+        "open": open_site,
+        "menu": open_menu,
+        "doctor": doctor,
+        "install-launchd": install_launchd,
+        "uninstall-launchd": uninstall_launchd,
+    }
+    return commands[args.command](settings)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
